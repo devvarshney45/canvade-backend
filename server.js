@@ -30,7 +30,7 @@ const supportRoutes = require("./src/routes/support.routes");
 const app = express();
 app.use(express.json());
 
-const allowedOrigins = ["http://localhost:5173", "https://canvade.com", "https://canvade-frontend.vercel.app", "https://canvade-frontend-two.vercel.app", "https://www.canvade.com"];
+const allowedOrigins = ["https://canvade.com", "https://canvade-frontend-two.vercel.app"];
 
 const corsOptions = {
   origin(origin, callback) {
