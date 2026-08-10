@@ -5,26 +5,52 @@ emailjs.init({
   privateKey: process.env.EMAILJS_PRIVATE_KEY,
 });
 
-// Template is expected to expose {{to_email}}, {{to_name}} and {{otp_code}}
-// variables — the same template already used for client-side EmailJS sends
-// (see canvadeFrontend's Profile.jsx / EmailOtpVerifier.jsx).
+// =====================================================
+// OTP EMAIL
+// EmailJS template variables:
+// {{to_email}}
+// {{to_name}}
+// {{otp_code}}
+// =====================================================
+
 const sendOtpMail = async ({ toEmail, toName, otpCode }) => {
-  return emailjs.send(process.env.EMAILJS_SERVICE_ID, process.env.EMAILJS_TEMPLATE_ID, {
-    to_email: toEmail,
-    to_name: toName || "there",
-    otp_code: otpCode,
-  });
+  return emailjs.send(
+    process.env.EMAILJS_SERVICE_ID,
+    process.env.EMAILJS_TEMPLATE_ID,
+    {
+      to_email: toEmail,
+      to_name: toName || "there",
+      otp_code: otpCode,
+    }
+  );
 };
 
-// Template is expected to expose {{name}}, {{time}} and {{message}}
-// variables, with its "To Email" set to support@canvade.com in the
-// EmailJS dashboard — set EMAILJS_CONTACT_TEMPLATE_ID before this can send.
-const sendContactMail = async ({ name, message }) => {
-  return emailjs.send(process.env.EMAILJS_SERVICE_ID, process.env.EMAILJS_CONTACT_TEMPLATE_ID, {
-    name,
-    time: new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
-    message,
-  });
+// =====================================================
+// CONTACT EMAIL
+// EmailJS template variables:
+// {{name}}
+// {{email}}
+// {{time}}
+// {{message}}
+// =====================================================
+
+const sendContactMail = async ({ name, email, message }) => {
+  return emailjs.send(
+    process.env.EMAILJS_SERVICE_ID,
+    process.env.EMAILJS_CONTACT_TEMPLATE_ID,
+    {
+      name,
+      email,
+      time: new Date().toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+      message,
+    }
+  );
 };
 
-module.exports = { sendOtpMail, sendContactMail };
+module.exports = {
+  sendOtpMail,
+  sendContactMail,
+};
