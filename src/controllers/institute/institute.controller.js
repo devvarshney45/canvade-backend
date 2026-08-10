@@ -125,10 +125,15 @@ exports.registerInstitute = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { uid, email, role: "institute" },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" },
-    );
+  {
+    uid,
+    email,
+    role: "institute",
+    src: "server",
+  },
+  process.env.JWT_SECRET,
+  { expiresIn: "7d" },
+);
 
     // Never spread the stored doc into the response — build the public
     // shape explicitly so a stray field (like the password hash) can't leak.
