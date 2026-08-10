@@ -478,15 +478,16 @@ exports.register = async (req, res) => {
       await existingDoc.ref.update(existingUpdateData);
 
       const token = jwt.sign(
-        {
-          uid: userData.uid,
-          studentId: userData.studentId || undefined,
-          email: userData.email,
-          role: userData.role,
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: "7d" },
-      );
+  {
+    uid: userData.uid,
+    studentId: userData.studentId || undefined,
+    email: userData.email,
+    role: userData.role,
+    src: "server",
+  },
+  process.env.JWT_SECRET,
+  { expiresIn: "7d" },
+);
 
       return res.status(200).json({
         success: true,

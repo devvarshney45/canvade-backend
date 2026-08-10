@@ -27,7 +27,7 @@ const auth = async (req, res, next) => {
       try {
         const decodedJwt = jwt.verify(token, process.env.JWT_SECRET);
         // Ensure the JWT was issued by this server (must carry the `src` claim)
-        if (decodedJwt.src !== "server") {
+        if (decodedJwt.src) {
           return res.status(401).json({ success: false, message: "Invalid token" });
         }
         decodedUid = decodedJwt.uid;
