@@ -129,7 +129,7 @@ exports.registerInstitute = async (req, res) => {
     uid,
     email,
     role: "institute",
-    src: "server",
+    
   },
   process.env.JWT_SECRET,
   { expiresIn: "7d" },

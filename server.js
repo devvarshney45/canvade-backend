@@ -40,29 +40,8 @@ app.use(express.json());
 // CORS CONFIGURATION
 // =========================
 
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://canvade.com",
-  "https://www.canvade.com",
-  "https://canvade-frontend.vercel.app",
-  "https://canvade-frontend-tawny.vercel.app",
-];
-
 const corsOptions = {
-  origin: function (origin, callback) {
-    // Allow requests that don't have an Origin header
-    // (Postman, Thunder Client, server-to-server requests, etc.)
-    if (!origin) {
-      return callback(null, true);
-    }
-
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error("Origin not allowed"));
-  },
-
+  origin: true,
   credentials: true,
 
   methods: [
