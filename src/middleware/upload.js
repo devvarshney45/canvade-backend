@@ -7,6 +7,13 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/gif",
   "image/webp",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/x-matroska",
+  "video/3gpp",
+  "video/mpeg",
+  "video/avi",
   "application/pdf",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -21,6 +28,14 @@ const ALLOWED_EXTENSIONS = new Set([
   ".png",
   ".gif",
   ".webp",
+  ".mp4",
+  ".webm",
+  ".mov",
+  ".mkv",
+  ".3gp",
+  ".mpeg",
+  ".mpg",
+  ".avi",
   ".pdf",
   ".doc",
   ".docx",
@@ -36,7 +51,7 @@ const fileFilter = (req, file, cb) => {
     return cb(
       new multer.MulterError(
         "LIMIT_UNEXPECTED_FILE",
-        "Only images (JPEG, PNG, GIF, WebP) and documents (PDF, DOC, DOCX, XLS, XLSX, TXT) are allowed."
+        "Only images, videos, and documents are allowed. Supported file types: JPG, PNG, GIF, WEBP, MP4, WEBM, MOV, MKV, PDF, DOC, DOCX, XLS, XLSX, TXT."
       ),
       false
     );
@@ -48,7 +63,7 @@ const fileFilter = (req, file, cb) => {
 module.exports = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB — sufficient for chat attachments
+    fileSize: 100 * 1024 * 1024, // 100 MB max per upload
     files: 1,
   },
   fileFilter,
