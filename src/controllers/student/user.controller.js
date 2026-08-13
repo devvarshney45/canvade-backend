@@ -553,7 +553,7 @@ exports.register = async (req, res) => {
       const studentNumber = counterDoc.exists
         ? counterDoc.data().studentCounter + 1
         : 100001;
-      studentId = `STU_${studentNumber}`;
+      studentId = `STUD${studentNumber}`;
 
       tx.set(counterRef, { studentCounter: studentNumber }, { merge: true });
       tx.set(emailIndexRef, { uid });
