@@ -115,18 +115,6 @@ exports.getReceivedGroupRequests = async (req, res) => {
   try {
     const ownerUid = req.user.uid;
 
-    const instituteSnapshot = await db
-      .collection("institutes")
-      .where("ownerUid", "==", ownerUid)
-      .limit(1)
-      .get();
-
-    if (instituteSnapshot.empty) {
-      return res.status(403).json({
-        success: false,
-        message: "Only institutes can view group requests.",
-      });
-    }
 
     const snapshot = await db
       .collection("groupRequests")

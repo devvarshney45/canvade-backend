@@ -32,12 +32,8 @@ const addGroupMembersBatch = async (groupRef, groupId, memberUids, tx = null) =>
       throw new Error(`User not found for UID: ${memberUid}`);
     }
 
-    const role = userDoc.data()?.role;
-    if (role && role !== "student") {
-      throw new Error(`Only student accounts can be added to a group: ${memberUid}`);
-    }
-
     validMembers.push(memberUid);
+
   }
 
   const uniqueMembers = [...new Set(validMembers)];
@@ -131,18 +127,8 @@ exports.createGroup = async (req, res) => {
       });
     }
 
-    const instituteSnapshot = await db
-      .collection("institutes")
-      .where("ownerUid", "==", ownerUid)
-      .limit(1)
-      .get();
-
-    if (instituteSnapshot.empty) {
-      return res.status(403).json({
-        success: false,
-        message: "Only institutes can create groups.",
-      });
-    }
+    // Any authenticated user (student or institute) can create a group.
+    // The ownerUid is set from the JWT so no extra check is needed.
 
     // Verify courseId exists if provided
     if (courseId) {
@@ -203,10 +189,10 @@ exports.createGroup = async (req, res) => {
       }
 
       const userDoc = await db.collection("users").doc(memberUid).get();
-      if (!userDoc.exists || userDoc.data()?.role !== "student") {
+      if (!userDoc.exists) {
         return res.status(400).json({
           success: false,
-          message: `Student not found or not eligible for group membership: ${memberUid}`,
+          message: `User not found: ${memberUid}`,
         });
       }
 
@@ -372,55 +358,49 @@ exports.addMembersToGroup = async (req, res) => {
 exports.getMyGroups = async (req, res) => {
   try {
     const uid = req.user.uid;
+    const groupsMap = new Map();
 
-    const instituteSnapshot = await db
-      .collection("institutes")
+    // 1. Fetch groups owned by the user
+    const ownedSnapshot = await db
+      .collection("groups")
       .where("ownerUid", "==", uid)
-      .limit(1)
+      .where("isActive", "==", true)
       .get();
 
-    let groups = [];
+    ownedSnapshot.docs.forEach((doc) => {
+      groupsMap.set(doc.id, doc.data());
+    });
 
-    if (!instituteSnapshot.empty) {
-      // Institute: query by ownerUid (indexed)
-      const snapshot = await db
-        .collection("groups")
-        .where("ownerUid", "==", uid)
-        .where("isActive", "==", true)
-        .orderBy("updatedAt", "desc")
-        .get();
+    // 2. Fetch groups where user is a member
+    const membershipsSnapshot = await db
+      .collection("groupMemberships")
+      .where("uid", "==", uid)
+      .get();
 
-      groups = snapshot.docs.map((doc) => doc.data());
-    } else {
-      // Student: use the groupMemberships index — avoids full groups scan
-      const membershipsSnapshot = await db
-        .collection("groupMemberships")
-        .where("uid", "==", uid)
-        .get();
+    if (!membershipsSnapshot.empty) {
+      const groupIds = membershipsSnapshot.docs.map((doc) => doc.data().groupId);
 
-      if (!membershipsSnapshot.empty) {
-        const groupIds = membershipsSnapshot.docs.map((doc) => doc.data().groupId);
+      const CHUNK_SIZE = 30;
+      for (let i = 0; i < groupIds.length; i += CHUNK_SIZE) {
+        const chunk = groupIds.slice(i, i + CHUNK_SIZE);
+        const groupsSnapshot = await db
+          .collection("groups")
+          .where("groupId", "in", chunk)
+          .where("isActive", "==", true)
+          .get();
 
-        // Firestore `in` supports up to 30 values per query; chunk if needed
-        const CHUNK_SIZE = 30;
-        for (let i = 0; i < groupIds.length; i += CHUNK_SIZE) {
-          const chunk = groupIds.slice(i, i + CHUNK_SIZE);
-          const groupsSnapshot = await db
-            .collection("groups")
-            .where("groupId", "in", chunk)
-            .where("isActive", "==", true)
-            .get();
-
-          groupsSnapshot.docs.forEach((doc) => groups.push(doc.data()));
-        }
-
-        groups.sort((a, b) => {
-          const aTime = a.updatedAt?.toMillis?.() || 0;
-          const bTime = b.updatedAt?.toMillis?.() || 0;
-          return bTime - aTime;
+        groupsSnapshot.docs.forEach((doc) => {
+          groupsMap.set(doc.id, doc.data());
         });
       }
     }
+
+    const groups = Array.from(groupsMap.values());
+    groups.sort((a, b) => {
+      const aTime = a.updatedAt?.toMillis?.() || 0;
+      const bTime = b.updatedAt?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
 
     return res.status(200).json({
       success: true,
