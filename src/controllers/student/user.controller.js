@@ -1,4 +1,4 @@
-const { db, admin } = require("../../services/firebase");
+﻿const { db, admin } = require("../../services/firebase");
 const { uploadFile } = require("../../services/storage");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
@@ -163,7 +163,7 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //       careerChangeDomain,
 //     } = req.body;
 
-//     // ── Presence checks ──────────────────────────────────────────────
+//     // â”€â”€ Presence checks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     if (!email || !password || !phoneNumber) {
 //       return res.status(400).json({
 //         success: false,
@@ -171,12 +171,12 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //       });
 //     }
 
-//     // ── Normalize input ──────────────────────────────────────────────
+//     // â”€â”€ Normalize input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     email = String(email).trim().toLowerCase();
 //     phoneNumber = String(phoneNumber).trim();
 //     displayName = displayName ? String(displayName).trim() : "";
 
-//     // ── Format validation ────────────────────────────────────────────
+//     // â”€â”€ Format validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 //     if (!emailRegex.test(email)) {
 //       return res.status(400).json({
@@ -208,9 +208,9 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //       });
 //     }
 
-//     // ── Prepare refs ─────────────────────────────────────────────────
+//     // â”€â”€ Prepare refs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     const usersRef = db.collection("users");
-//     // Dedicated index collections act as atomic uniqueness locks —
+//     // Dedicated index collections act as atomic uniqueness locks â€”
 //     // Firestore has no native unique-constraint feature, so the doc ID
 //     // itself (email / phone) is the constraint.
 //     const emailIndexRef = db.collection("emailIndex").doc(email);
@@ -219,13 +219,13 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //     const userRef = usersRef.doc();
 //     const uid = userRef.id;
 
-//     // Hash outside the transaction — bcrypt is slow/async and Firestore
+//     // Hash outside the transaction â€” bcrypt is slow/async and Firestore
 //     // transactions should stay short and retry-safe.
 //     const hashedPassword = await bcrypt.hash(password, 10);
 
 //     let studentId;
 
-//     // ── Atomic transaction: uniqueness + counter + create ───────────
+//     // â”€â”€ Atomic transaction: uniqueness + counter + create â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     await db.runTransaction(async (tx) => {
 //       const [emailDoc, phoneDoc, counterDoc] = await Promise.all([
 //         tx.get(emailIndexRef),
@@ -243,7 +243,7 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //       const studentNumber = counterDoc.exists
 //         ? counterDoc.data().studentCounter + 1
 //         : 100001;
-//       studentId = `STU_${studentNumber}`;
+//       studentId = STU_${studentNumber};
 
 //       tx.set(counterRef, { studentCounter: studentNumber }, { merge: true });
 //       tx.set(emailIndexRef, { uid });
@@ -308,7 +308,7 @@ const buildStudentProfilePayload = (body, base = {}) => ({
 //       });
 //     });
 
-//     // ── Issue token ───────────────────────────────────────────────────
+//     // â”€â”€ Issue token â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //     const token = jwt.sign(
 //       {
 //         uid,
@@ -577,7 +577,7 @@ exports.register = async (req, res) => {
         authProvider,
         ...(decoded?.uid ? { firebaseUid: decoded.uid } : {}),
         profileImage: uploadedProfileImage || "",
-        // Reaching this point means the email was already verified — either
+        // Reaching this point means the email was already verified â€” either
         // via the client-side EmailJS OTP gate above, or (Google sign-in)
         // Firebase's own email_verified claim.
         verification: { emailVerified: true, phoneVerified: false },
@@ -652,8 +652,8 @@ exports.login = async (req, res) => {
   try {
     let { email, password } = req.body;
 
-    // This check was missing — without it, a request with no `email` field
-    // reaches the Firestore query as `undefined`, which Firestore rejects.
+    // This check was missing â€” without it, a request with no email field
+    // reaches the Firestore query as undefined, which Firestore rejects.
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -1088,8 +1088,7 @@ exports.searchStudentByStudentId = async (req, res) => {
     const snapshot = await db
       .collection("users")
       .where("role", "==", "student")
-      .where("studentId", ">=", query)
-      .where("studentId", "<", `${query}`)
+      .where("studentId", "==", query)
       .limit(10)
       .get();
 
@@ -1116,3 +1115,6 @@ exports.searchStudentByStudentId = async (req, res) => {
     });
   }
 };
+
+
+
