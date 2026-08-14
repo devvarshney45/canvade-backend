@@ -166,13 +166,12 @@ exports.markGroupMessagesAsSeen = async (req, res) => {
       });
     }
 
-    // Only fetch messages sent by others that this user hasn't seen yet.
-    // Firestore doesn't support NOT array-contains, so we query by sender
-    // and filter seenBy in memory. Limit to recent messages to keep reads bounded.
+    // Fetch recent group messages and filter in memory instead of using an
+    // unsupported Firestore query pattern with `where !=` + multiple orderBy
+    // fields. This keeps the API stable while marking unread incoming
+    // messages as seen for the current user.
     const messagesSnapshot = await groupRef
       .collection("messages")
-      .where("senderId", "!=", uid)
-      .orderBy("senderId")
       .orderBy("createdAt", "desc")
       .limit(200)
       .get();
@@ -181,10 +180,10 @@ exports.markGroupMessagesAsSeen = async (req, res) => {
     let updatedCount = 0;
 
     messagesSnapshot.docs.forEach((doc) => {
-      const seenBy = doc.data().seenBy || [];
+      const data = doc.data();
+      const seenBy = data.seenBy || [];
 
-      if (!seenBy.includes(uid)) {
-        // Use arrayUnion — atomic, no need to read the full array
+      if (data.senderId !== uid && !seenBy.includes(uid)) {
         batch.update(doc.ref, {
           seenBy: admin.firestore.FieldValue.arrayUnion(uid),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
