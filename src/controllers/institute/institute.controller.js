@@ -79,16 +79,19 @@ exports.registerInstitute = async (req, res) => {
     const usersRef = db.collection("users");
     const emailIndexRef = db.collection("emailIndex").doc(email);
     const phoneIndexRef = db.collection("phoneIndex").doc(normalizedPhone);
+    const counterRef = db.collection("counters").doc("instituteCounter");
     const userRef = usersRef.doc();
     const uid = userRef.id;
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    let instituteId;
 
     // ── Atomic transaction: uniqueness + create ──────────────────────
     await db.runTransaction(async (tx) => {
-      const [emailDoc, phoneDoc] = await Promise.all([
+      const [emailDoc, phoneDoc, counterDoc] = await Promise.all([
         tx.get(emailIndexRef),
         tx.get(phoneIndexRef),
+        tx.get(counterRef),
       ]);
 
       if (emailDoc.exists) {
@@ -98,11 +101,18 @@ exports.registerInstitute = async (req, res) => {
         throw { code: "PHONE_EXISTS" };
       }
 
+      const instituteNumber = counterDoc.exists
+        ? counterDoc.data().instituteCounter + 1
+        : 100001;
+      instituteId = `INST${instituteNumber}`;
+
+      tx.set(counterRef, { instituteCounter: instituteNumber }, { merge: true });
       tx.set(emailIndexRef, { uid });
       tx.set(phoneIndexRef, { uid });
 
       tx.set(userRef, {
         uid,
+        instituteId,
         name,
         email,
         phoneNumber: normalizedPhone,
@@ -1660,6 +1670,39 @@ exports.getInstituteOnboarding = async (req, res) => {
       success: false,
       message: "Internal Server Error",
       error: error.message,
+    });
+  }
+};
+
+/**
+ * Returns the logged-in institute's auto-generated instituteId (e.g. "INST100001").
+ * GET /api/institute/inst-id
+ */
+exports.getInstId = async (req, res) => {
+  try {
+    const uid = req.user.uid;
+
+    const userDoc = await db.collection("users").doc(uid).get();
+
+    if (!userDoc.exists) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const userData = userDoc.data();
+
+    return res.status(200).json({
+      success: true,
+      instituteId: userData.instituteId || null,
+    });
+  } catch (error) {
+    console.error("Get Institute ID Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
     });
   }
 };

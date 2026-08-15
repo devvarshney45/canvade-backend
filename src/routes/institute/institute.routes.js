@@ -11,13 +11,15 @@ const {
   getViewCount,
   getMyFaculties,
   saveInstituteOnboarding,
-  getInstituteOnboarding
+  getInstituteOnboarding,
+  getInstId,
 } = require("../../controllers/institute/institute.controller");
 const upload = require("../../middleware/upload");
 const authMiddleWare = require("../../middleware/auth");
 const router = express.Router();
 
 router.post("/register", registerInstitute);
+router.get("/inst-id", authMiddleWare, getInstId);
 router.get("/all", getAllInstitutes);
 router.post(
   "/create-profile",

@@ -35,6 +35,7 @@ const {
 
 const {
     createGroup,
+    addMembersToGroup,
     getMyGroups,
     getGlobalGroups,
     getGroupById,
@@ -175,6 +176,12 @@ router.get(
   "/group/global",
   authMiddleWare,
   getGlobalGroups
+);
+
+router.post(
+  "/group/:groupId/add-members",
+  authMiddleWare,
+  addMembersToGroup
 );
 
 router.post(

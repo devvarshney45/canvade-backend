@@ -179,11 +179,12 @@ exports.markConversationAsSeen = async (req, res) => {
       });
     }
 
-    // Limit to recent unread messages to keep reads bounded
+    // Limit to recent messages and filter in memory instead of using an
+    // unsupported Firestore query pattern with `where !=` + multiple orderBy
+    // fields. This keeps the API stable while correctly marking unread
+    // incoming messages as seen.
     const messagesSnapshot = await conversationRef
       .collection("messages")
-      .where("senderId", "!=", uid)
-      .orderBy("senderId")
       .orderBy("createdAt", "desc")
       .limit(200)
       .get();
@@ -191,9 +192,10 @@ exports.markConversationAsSeen = async (req, res) => {
     const batch = db.batch();
 
     messagesSnapshot.docs.forEach((doc) => {
-      const seenBy = doc.data().seenBy || [];
+      const data = doc.data();
+      const seenBy = data.seenBy || [];
 
-      if (!seenBy.includes(uid)) {
+      if (data.senderId !== uid && !seenBy.includes(uid)) {
         batch.update(doc.ref, {
           seenBy: admin.firestore.FieldValue.arrayUnion(uid),
         });

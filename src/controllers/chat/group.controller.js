@@ -4,6 +4,74 @@ const db = admin.firestore();
 const MAX_GROUP_NAME_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 500;
 
+const normalizeMemberUids = (memberUids) => {
+  if (!memberUids) return [];
+
+  const candidates = Array.isArray(memberUids) ? memberUids : [memberUids];
+
+  const unique = [];
+  const seen = new Set();
+
+  candidates.forEach((memberUid) => {
+    const value = String(memberUid || "").trim();
+    if (!value || seen.has(value)) return;
+    seen.add(value);
+    unique.push(value);
+  });
+
+  return unique;
+};
+
+const addGroupMembersBatch = async (groupRef, groupId, memberUids, tx = null) => {
+  if (!memberUids.length) return { added: 0, skipped: 0 };
+
+  const validMembers = [];
+  for (const memberUid of memberUids) {
+    const userDoc = await db.collection("users").doc(memberUid).get();
+    if (!userDoc.exists) {
+      throw new Error(`User not found for UID: ${memberUid}`);
+    }
+
+    validMembers.push(memberUid);
+
+  }
+
+  const uniqueMembers = [...new Set(validMembers)];
+
+  for (const memberUid of uniqueMembers) {
+    const memberRef = groupRef.collection("members").doc(memberUid);
+    const memberDoc = tx ? await tx.get(memberRef) : await memberRef.get();
+
+    if (memberDoc.exists) {
+      continue;
+    }
+
+    const payload = {
+      uid: memberUid,
+      role: "member",
+      joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    if (tx) {
+      tx.set(memberRef, payload);
+      tx.set(db.collection("groupMemberships").doc(`${memberUid}_${groupId}`), {
+        uid: memberUid,
+        groupId,
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } else {
+      await memberRef.set(payload);
+      await db.collection("groupMemberships").doc(`${memberUid}_${groupId}`).set({
+        uid: memberUid,
+        groupId,
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  return { added: uniqueMembers.length, skipped: 0 };
+};
+
 /**
  * Create Group
  * POST /chat/group/create
@@ -18,6 +86,7 @@ exports.createGroup = async (req, res) => {
       courseId = null,
       privacy = "private",
       photo = "",
+      memberUids = [],
     } = req.body;
 
     if (!groupName || !groupName.trim()) {
@@ -48,18 +117,18 @@ exports.createGroup = async (req, res) => {
       });
     }
 
-    const instituteSnapshot = await db
-      .collection("institutes")
-      .where("ownerUid", "==", ownerUid)
-      .limit(1)
-      .get();
+    const normalizedMemberUids = normalizeMemberUids(memberUids);
+    const uniqueMemberUids = [...new Set(normalizedMemberUids.filter((uid) => uid !== ownerUid))];
 
-    if (instituteSnapshot.empty) {
-      return res.status(403).json({
+    if (uniqueMemberUids.length && uniqueMemberUids.includes(ownerUid)) {
+      return res.status(400).json({
         success: false,
-        message: "Only institutes can create groups.",
+        message: "The group owner cannot be added as a member.",
       });
     }
+
+    // Any authenticated user (student or institute) can create a group.
+    // The ownerUid is set from the JWT so no extra check is needed.
 
     // Verify courseId exists if provided
     if (courseId) {
@@ -73,16 +142,17 @@ exports.createGroup = async (req, res) => {
     }
 
     const groupRef = db.collection("groups").doc();
+    const groupId = groupRef.id;
 
     const groupData = {
-      groupId: groupRef.id,
+      groupId,
       groupName: groupName.trim(),
       description: description.trim(),
       ownerUid,
       courseId,
       privacy,
       photo,
-      memberCount: 1,
+      memberCount: 1 + uniqueMemberUids.length,
       type: courseId ? "course" : "general",
       unreadCount: {},
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -94,8 +164,6 @@ exports.createGroup = async (req, res) => {
 
     batch.set(groupRef, groupData);
 
-    // Write owner membership and also write a membership index document
-    // so students can query their groups efficiently (no full-scan needed).
     batch.set(groupRef.collection("members").doc(ownerUid), {
       uid: ownerUid,
       role: "owner",
@@ -103,13 +171,43 @@ exports.createGroup = async (req, res) => {
     });
 
     batch.set(
-      db.collection("groupMemberships").doc(`${ownerUid}_${groupRef.id}`),
+      db.collection("groupMemberships").doc(`${ownerUid}_${groupId}`),
       {
         uid: ownerUid,
-        groupId: groupRef.id,
+        groupId,
         joinedAt: admin.firestore.FieldValue.serverTimestamp(),
       }
     );
+
+    for (const memberUid of uniqueMemberUids) {
+      const memberRef = groupRef.collection("members").doc(memberUid);
+      const membershipRef = db.collection("groupMemberships").doc(`${memberUid}_${groupId}`);
+
+      const memberDoc = await memberRef.get();
+      if (memberDoc.exists) {
+        continue;
+      }
+
+      const userDoc = await db.collection("users").doc(memberUid).get();
+      if (!userDoc.exists) {
+        return res.status(400).json({
+          success: false,
+          message: `User not found: ${memberUid}`,
+        });
+      }
+
+      batch.set(memberRef, {
+        uid: memberUid,
+        role: "member",
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      batch.set(membershipRef, {
+        uid: memberUid,
+        groupId,
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
 
     await batch.commit();
 
@@ -129,6 +227,127 @@ exports.createGroup = async (req, res) => {
   }
 };
 
+exports.addMembersToGroup = async (req, res) => {
+  try {
+    const uid = req.user.uid;
+    const { groupId } = req.params;
+    const rawMembers = normalizeMemberUids(req.body?.memberUids || []);
+
+    if (!groupId) {
+      return res.status(400).json({
+        success: false,
+        message: "Group ID is required.",
+      });
+    }
+
+    if (!rawMembers.length) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one student is required.",
+      });
+    }
+
+    const groupRef = db.collection("groups").doc(groupId);
+    const groupDoc = await groupRef.get();
+
+    if (!groupDoc.exists) {
+      return res.status(404).json({
+        success: false,
+        message: "Group not found.",
+      });
+    }
+
+    if (groupDoc.data()?.ownerUid !== uid) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the group owner can add members.",
+      });
+    }
+
+    const uniqueMembers = [...new Set(rawMembers.filter((memberUid) => memberUid !== uid))];
+    if (!uniqueMembers.length) {
+      return res.status(400).json({
+        success: false,
+        message: "The group owner cannot be added as a member.",
+      });
+    }
+
+    const existingMembers = [];
+    const toAdd = [];
+
+    for (const memberUid of uniqueMembers) {
+      const memberDoc = await groupRef.collection("members").doc(memberUid).get();
+      if (memberDoc.exists) {
+        existingMembers.push(memberUid);
+        continue;
+      }
+
+      const userDoc = await db.collection("users").doc(memberUid).get();
+      if (!userDoc.exists || userDoc.data()?.role !== "student") {
+        return res.status(400).json({
+          success: false,
+          message: `Student not found or not eligible for group membership: ${memberUid}`,
+        });
+      }
+
+      toAdd.push(memberUid);
+    }
+
+    if (existingMembers.length && toAdd.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected student(s) are already members of this group.",
+      });
+    }
+
+    if (!toAdd.length) {
+      return res.status(400).json({
+        success: false,
+        message: "No new members to add.",
+      });
+    }
+
+    const batch = db.batch();
+
+    for (const memberUid of toAdd) {
+      batch.set(groupRef.collection("members").doc(memberUid), {
+        uid: memberUid,
+        role: "member",
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      batch.set(db.collection("groupMemberships").doc(`${memberUid}_${groupId}`), {
+        uid: memberUid,
+        groupId,
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+
+    batch.update(groupRef, {
+      memberCount: admin.firestore.FieldValue.increment(toAdd.length),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+
+    return res.status(200).json({
+      success: true,
+      message: "Members added successfully.",
+      data: {
+        added: toAdd,
+        skipped: existingMembers,
+      },
+    });
+  } catch (error) {
+    console.error("Add Members To Group Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+      error: error.message,
+    });
+  }
+};
+
 /**
  * Get My Groups
  * GET /chat/group/list
@@ -139,55 +358,49 @@ exports.createGroup = async (req, res) => {
 exports.getMyGroups = async (req, res) => {
   try {
     const uid = req.user.uid;
+    const groupsMap = new Map();
 
-    const instituteSnapshot = await db
-      .collection("institutes")
+    // 1. Fetch groups owned by the user
+    const ownedSnapshot = await db
+      .collection("groups")
       .where("ownerUid", "==", uid)
-      .limit(1)
+      .where("isActive", "==", true)
       .get();
 
-    let groups = [];
+    ownedSnapshot.docs.forEach((doc) => {
+      groupsMap.set(doc.id, doc.data());
+    });
 
-    if (!instituteSnapshot.empty) {
-      // Institute: query by ownerUid (indexed)
-      const snapshot = await db
-        .collection("groups")
-        .where("ownerUid", "==", uid)
-        .where("isActive", "==", true)
-        .orderBy("updatedAt", "desc")
-        .get();
+    // 2. Fetch groups where user is a member
+    const membershipsSnapshot = await db
+      .collection("groupMemberships")
+      .where("uid", "==", uid)
+      .get();
 
-      groups = snapshot.docs.map((doc) => doc.data());
-    } else {
-      // Student: use the groupMemberships index — avoids full groups scan
-      const membershipsSnapshot = await db
-        .collection("groupMemberships")
-        .where("uid", "==", uid)
-        .get();
+    if (!membershipsSnapshot.empty) {
+      const groupIds = membershipsSnapshot.docs.map((doc) => doc.data().groupId);
 
-      if (!membershipsSnapshot.empty) {
-        const groupIds = membershipsSnapshot.docs.map((doc) => doc.data().groupId);
+      const CHUNK_SIZE = 30;
+      for (let i = 0; i < groupIds.length; i += CHUNK_SIZE) {
+        const chunk = groupIds.slice(i, i + CHUNK_SIZE);
+        const groupsSnapshot = await db
+          .collection("groups")
+          .where("groupId", "in", chunk)
+          .where("isActive", "==", true)
+          .get();
 
-        // Firestore `in` supports up to 30 values per query; chunk if needed
-        const CHUNK_SIZE = 30;
-        for (let i = 0; i < groupIds.length; i += CHUNK_SIZE) {
-          const chunk = groupIds.slice(i, i + CHUNK_SIZE);
-          const groupsSnapshot = await db
-            .collection("groups")
-            .where("groupId", "in", chunk)
-            .where("isActive", "==", true)
-            .get();
-
-          groupsSnapshot.docs.forEach((doc) => groups.push(doc.data()));
-        }
-
-        groups.sort((a, b) => {
-          const aTime = a.updatedAt?.toMillis?.() || 0;
-          const bTime = b.updatedAt?.toMillis?.() || 0;
-          return bTime - aTime;
+        groupsSnapshot.docs.forEach((doc) => {
+          groupsMap.set(doc.id, doc.data());
         });
       }
     }
+
+    const groups = Array.from(groupsMap.values());
+    groups.sort((a, b) => {
+      const aTime = a.updatedAt?.toMillis?.() || 0;
+      const bTime = b.updatedAt?.toMillis?.() || 0;
+      return bTime - aTime;
+    });
 
     return res.status(200).json({
       success: true,
