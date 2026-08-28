@@ -472,7 +472,10 @@ exports.getCourseById = async (req, res) => {
       data: {
         id: courseDoc.id,
         ...courseData,
-        ...instituteDoc.data(),
+        institute: {
+          id: instituteId,
+          ...instituteDoc.data(),
+        },
       },
     });
   } catch (error) {
