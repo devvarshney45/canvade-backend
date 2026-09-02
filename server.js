@@ -1,6 +1,8 @@
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
 require("dotenv").config();
 
 const userRoutes = require("./src/routes/student/user.routes");
@@ -37,40 +39,75 @@ app.use(express.json());
 
 
 // =========================
+// SECURITY & RATE LIMITING
+// =========================
+
+// Helmet for security headers (HSTS, CSP, X-Content-Type-Options, etc.)
+app.use(helmet());
+app.use(helmet.hidePoweredBy()); // Explicitly hide X-Powered-By
+
+// General API Rate Limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 150, // Limit each IP to 150 requests per `window`
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  message: { success: false, message: "Too many requests, please try again later." }
+});
+
+// Stricter Rate Limiting for Auth/Sensitive routes
+const strictLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // Limit each IP to 20 requests per window
+  message: { success: false, message: "Too many attempts, please try again later." }
+});
+
+// Apply general limiter to all API routes
+app.use("/api/", apiLimiter);
+
+// =========================
 // CORS CONFIGURATION
 // =========================
 
+const allowedOrigins = [
+  "https://www.canvade.com",
+  "https://canvade.com",
+  "http://localhost:3000",
+  "http://localhost:5173",
+];
+
 const corsOptions = {
-  origin: true,
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
-
-  methods: [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "OPTIONS",
-  ],
-
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Requested-With",
-  ],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
 };
 
 app.use(cors(corsOptions));
 
-
 // =========================
-// HEALTH CHECK
+// HEALTH CHECKS
 // =========================
 
 app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "ok",
-  });
+  res.status(200).json({ status: "ok" });
+});
+
+app.get("/livez", (req, res) => {
+  res.status(200).send("OK"); // Process liveness
+});
+
+app.get("/readyz", (req, res) => {
+  // Ideally check DB and Redis connections here
+  res.status(200).send("OK"); // Dependency readiness
 });
 
 
@@ -91,7 +128,7 @@ app.use(
 
 app.use("/api/users", userRoutes);
 
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", strictLimiter, authRoutes);
 
 app.use("/api/institute", instituteRoutes);
 
