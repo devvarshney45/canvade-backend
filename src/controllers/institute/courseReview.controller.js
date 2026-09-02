@@ -117,9 +117,10 @@ exports.getCourseReviews = async (req, res) => {
       .get();
 
     if (courseSnapshot.empty) {
-      return res.status(404).json({
-        success: false,
+      return res.status(200).json({
+        success: true,
         message: "No courses found.",
+        reviews: [],
       });
     }
 
