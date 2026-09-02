@@ -414,10 +414,24 @@ exports.getAllCourses = async (req, res) => {
       institute: institutesMap[course.instituteId] || null,
     }));
 
+    const { page = 1, limit = 20 } = req.query;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20)); // Hard max 50
+    const startIndex = (pageNum - 1) * limitNum;
+    
+    const totalCount = result.length;
+    const paginatedCourses = result.slice(startIndex, startIndex + limitNum);
+
     return res.status(200).json({
       success: true,
-      total: result.length,
-      data: result,
+      total: totalCount,
+      data: paginatedCourses,
+      pagination: {
+        total: totalCount,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(totalCount / limitNum),
+      }
     });
   } catch (error) {
     console.error("Get Courses Error:", error);

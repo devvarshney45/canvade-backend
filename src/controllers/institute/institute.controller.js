@@ -526,7 +526,31 @@ exports.getInstitute = async (req, res) => {
       doc = snapshot.docs[0];
     }
 
-    return res.status(200).json({ success: true, institute: doc.data() });
+    const data = doc.data();
+
+    const publicInstitute = {
+      id: doc.id,
+      name: data.name,
+      instituteType: data.instituteType,
+      locations: data.locations || [],
+      basicDetails: data.basicDetails ? {
+        establishedYear: data.basicDetails.establishedYear,
+        instituteType: data.basicDetails.instituteType,
+        locations: data.basicDetails.locations || [],
+        contactEmail: data.basicDetails.contactEmail,
+        contactPhone: data.basicDetails.contactPhone,
+      } : {},
+      uploadMaterials: data.uploadMaterials ? {
+        logo: data.uploadMaterials.logo,
+        photos: data.uploadMaterials.photos,
+        videos: data.uploadMaterials.videos,
+      } : {},
+      socialLinks: data.socialLinks,
+      about: data.about,
+      isVerified: data.isVerified,
+    };
+
+    return res.status(200).json({ success: true, institute: publicInstitute });
   } catch (error) {
     console.error("Get Institute Error:", error);
     return res.status(500).json({ success: false, message: error.message });
@@ -599,21 +623,38 @@ exports.getAllInstitutes = async (req, res) => {
 
     let institutes = snapshot.docs.map((doc) => {
       const stats = reviewStatsByInstitute[doc.id];
+      const data = doc.data();
+      
+      // Public DTO mapping - stripping sensitive fields
       return {
         id: doc.id,
-        ...doc.data(),
+        name: data.name,
+        instituteType: data.instituteType,
+        locations: data.locations || [],
+        basicDetails: data.basicDetails ? {
+          establishedYear: data.basicDetails.establishedYear,
+          instituteType: data.basicDetails.instituteType,
+          locations: data.basicDetails.locations || [],
+        } : {},
+        uploadMaterials: data.uploadMaterials ? {
+          logo: data.uploadMaterials.logo,
+          photos: data.uploadMaterials.photos,
+          videos: data.uploadMaterials.videos,
+        } : {},
+        socialLinks: data.socialLinks,
+        about: data.about,
         avgRating: stats ? Number((stats.total / stats.count).toFixed(1)) : 0,
         reviewCount: stats ? stats.count : 0,
       };
     });
 
-    const { type, lat, lng } = req.query;
+    const { type, lat, lng, page = 1, limit = 20 } = req.query;
 
     if (type) {
       const normalizedType = String(type).trim().toLowerCase();
       institutes = institutes.filter(
         (institute) =>
-          String(institute.instituteType || "").toLowerCase() === normalizedType,
+          String(institute.instituteType || institute.basicDetails?.instituteType || "").toLowerCase() === normalizedType,
       );
     }
 
@@ -638,9 +679,23 @@ exports.getAllInstitutes = async (req, res) => {
       institutes = shuffleArray(institutes);
     }
 
+    // Apply Pagination
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20)); // Hard max 50
+    const startIndex = (pageNum - 1) * limitNum;
+    
+    const totalCount = institutes.length;
+    const paginatedInstitutes = institutes.slice(startIndex, startIndex + limitNum);
+
     return res.status(200).json({
       success: true,
-      institutes,
+      institutes: paginatedInstitutes,
+      pagination: {
+        total: totalCount,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(totalCount / limitNum),
+      }
     });
   } catch (error) {
     console.error("Get All Institutes Error:", error);

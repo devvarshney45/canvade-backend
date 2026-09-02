@@ -22,6 +22,13 @@ exports.createCheckout = async (req, res) => {
       });
     }
 
+    if (courseId.startsWith("fallback-")) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot checkout a fallback or placeholder course",
+      });
+    }
+
     const courseRef = db.collection("courses").doc(courseId);
     const courseDoc = await courseRef.get();
 
@@ -35,6 +42,20 @@ exports.createCheckout = async (req, res) => {
     const courseData = courseDoc.data();
     const currentPrice = Number(courseData?.priceDetails?.currentPrice || 0);
     const currency = courseData?.priceDetails?.currency || "INR";
+
+    if (currentPrice <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Course price must be greater than zero for checkout",
+      });
+    }
+    
+    if (courseData.isDeleted || courseData.status === "archived") {
+      return res.status(400).json({
+        success: false,
+        message: "This course is no longer available for purchase",
+      });
+    }
 
     const enrollmentId = `${studentId}_${courseId}`;
     const existingEnrollment = await db
