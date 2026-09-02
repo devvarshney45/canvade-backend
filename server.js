@@ -3,6 +3,7 @@ const swaggerUi = require("swagger-ui-express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const cookieParser = require("cookie-parser");
 require("dotenv").config();
 
 const userRoutes = require("./src/routes/student/user.routes");
@@ -36,6 +37,7 @@ const supportRoutes = require("./src/routes/support.routes");
 const app = express();
 
 app.use(express.json());
+app.use(cookieParser());
 
 
 // =========================
@@ -105,9 +107,70 @@ app.get("/livez", (req, res) => {
   res.status(200).send("OK"); // Process liveness
 });
 
-app.get("/readyz", (req, res) => {
-  // Ideally check DB and Redis connections here
-  res.status(200).send("OK"); // Dependency readiness
+app.get("/readyz", async (req, res) => {
+  try {
+    const { db } = require("./src/services/firebase");
+    await db.collection("_health").limit(1).get();
+    res.status(200).send("OK");
+  } catch {
+    res.status(503).send("DB_UNAVAILABLE");
+  }
+});
+
+// =========================
+// DYNAMIC SITEMAP
+// =========================
+
+app.get("/sitemap.xml", async (req, res) => {
+  try {
+    const { db } = require("./src/services/firebase");
+    const DOMAIN = "https://www.canvade.com";
+
+    const staticUrls = [
+      { loc: `${DOMAIN}/`, priority: "1.0", changefreq: "daily" },
+      { loc: `${DOMAIN}/courses`, priority: "0.9", changefreq: "daily" },
+      { loc: `${DOMAIN}/categories`, priority: "0.8", changefreq: "weekly" },
+      { loc: `${DOMAIN}/updates`, priority: "0.7", changefreq: "daily" },
+      { loc: `${DOMAIN}/about`, priority: "0.6", changefreq: "monthly" },
+      { loc: `${DOMAIN}/help-center`, priority: "0.5", changefreq: "monthly" },
+      { loc: `${DOMAIN}/privacy-policy`, priority: "0.4", changefreq: "monthly" },
+      { loc: `${DOMAIN}/terms`, priority: "0.4", changefreq: "monthly" },
+    ];
+
+    // Fetch active institutes
+    const [institutesSnap, coursesSnap] = await Promise.all([
+      db.collection("institutes").where("isDeleted", "==", false).limit(500).get(),
+      db.collection("courses").where("status", "==", "published").where("isDeleted", "==", false).limit(500).get(),
+    ]);
+
+    const dynamicUrls = [];
+    institutesSnap.forEach((doc) => {
+      dynamicUrls.push({ loc: `${DOMAIN}/instituteview/${doc.id}`, priority: "0.8", changefreq: "weekly" });
+    });
+    coursesSnap.forEach((doc) => {
+      dynamicUrls.push({ loc: `${DOMAIN}/courseview/${doc.id}`, priority: "0.8", changefreq: "weekly" });
+    });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const allUrls = [...staticUrls, ...dynamicUrls];
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${allUrls.map((u) => `  <url>
+    <loc>${u.loc}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`).join("\n")}
+</urlset>`;
+
+    res.setHeader("Content-Type", "application/xml");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.status(200).send(xml);
+  } catch (err) {
+    console.error("Sitemap generation error:", err);
+    res.status(500).send("Failed to generate sitemap");
+  }
 });
 
 

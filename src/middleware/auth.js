@@ -3,13 +3,16 @@ const { admin, db } = require("../services/firebase");
 
 const auth = async (req, res, next) => {
   try {
+    // Prefer HttpOnly cookie (XSS-safe), fallback to Authorization header for
+    // backward-compatibility while frontend migrates to cookies.
+    const cookieToken = req.cookies?.token;
     const authHeader = req.headers.authorization;
+    const headerToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+    const token = cookieToken || headerToken;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!token) {
       return res.status(401).json({ success: false, message: "Access token required" });
     }
-
-    const token = authHeader.split(" ")[1];
 
     let decodedUid = null;
 
