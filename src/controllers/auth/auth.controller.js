@@ -55,10 +55,18 @@ exports.login = async (req, res) => {
 
     const { password: _pw, ...userWithoutPassword } = user;
 
+    // Set token as HttpOnly cookie (XSS-safe)
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+    });
+
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      token,
+      token, // kept for backward-compat until all frontend callers migrate to cookies
       user: userWithoutPassword,
     });
   } catch (error) {
@@ -68,6 +76,15 @@ exports.login = async (req, res) => {
       message: "Something went wrong. Please try again later.",
     });
   }
+};
+
+exports.logout = (req, res) => {
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+  });
+  return res.status(200).json({ success: true, message: "Logged out successfully" });
 };
 
 /**

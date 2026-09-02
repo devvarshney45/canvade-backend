@@ -1,5 +1,5 @@
 const express = require('express');
-const { login, getFirebaseToken } = require('../controllers/auth/auth.controller');
+const { login, logout, getFirebaseToken } = require('../controllers/auth/auth.controller');
 const { syncPassword } = require('../controllers/auth/password.controller');
 const {
   sendResetOtp,
@@ -16,5 +16,6 @@ router.post('/sync-password', syncPassword);
 router.post('/forgot-password/send-otp', sendResetOtp);
 router.post('/forgot-password/verify-otp', verifyResetOtp);
 router.post('/forgot-password/reset', resetPasswordWithOtp);
+router.post('/logout', logout);
 
 module.exports = router;
