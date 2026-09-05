@@ -41,33 +41,6 @@ app.use(cookieParser());
 
 
 // =========================
-// SECURITY & RATE LIMITING
-// =========================
-
-// Helmet for security headers (HSTS, CSP, X-Content-Type-Options, etc.)
-app.use(helmet());
-app.use(helmet.hidePoweredBy()); // Explicitly hide X-Powered-By
-
-// General API Rate Limiting
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 150, // Limit each IP to 150 requests per `window`
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  message: { success: false, message: "Too many requests, please try again later." }
-});
-
-// Stricter Rate Limiting for Auth/Sensitive routes
-const strictLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // Limit each IP to 20 requests per window
-  message: { success: false, message: "Too many attempts, please try again later." }
-});
-
-// Apply general limiter to all API routes
-app.use("/api/", apiLimiter);
-
-// =========================
 // CORS CONFIGURATION
 // =========================
 
@@ -94,6 +67,33 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+
+// =========================
+// SECURITY & RATE LIMITING
+// =========================
+
+// Helmet for security headers (HSTS, CSP, X-Content-Type-Options, etc.)
+app.use(helmet());
+app.use(helmet.hidePoweredBy()); // Explicitly hide X-Powered-By
+
+// General API Rate Limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 150, // Limit each IP to 150 requests per `window`
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  message: { success: false, message: "Too many requests, please try again later." }
+});
+
+// Stricter Rate Limiting for Auth/Sensitive routes
+const strictLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // Limit each IP to 20 requests per window
+  message: { success: false, message: "Too many attempts, please try again later." }
+});
+
+// Apply general limiter to all API routes
+app.use("/api/", apiLimiter);
 
 // =========================
 // HEALTH CHECKS
