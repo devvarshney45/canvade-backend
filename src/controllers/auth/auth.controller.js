@@ -19,11 +19,16 @@ exports.login = async (req, res) => {
       return res.status(500).json({ success: false, message: "Server configuration error" });
     }
 
-    const userSnapshot = await db
-      .collection("users")
-      .where("email", "==", email)
-      .limit(1)
-      .get();
+    
+    let userSnapshot = await db.collection("users").where("email", "==", email).limit(1).get();
+    
+    if (userSnapshot.empty) {
+      userSnapshot = await db.collection("users").where("phoneNumber", "==", email).limit(1).get();
+    }
+    if (userSnapshot.empty && !email.startsWith("+")) {
+      userSnapshot = await db.collection("users").where("phoneNumber", "==", "+91" + email).limit(1).get();
+    }
+  
 
     if (userSnapshot.empty) {
       return res.status(401).json({ success: false, message: "Invalid email or password" });

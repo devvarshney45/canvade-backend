@@ -671,11 +671,16 @@ exports.login = async (req, res) => {
       });
     }
 
-    const snapshot = await db
-      .collection("users")
-      .where("email", "==", email)
-      .limit(1)
-      .get();
+    
+    let snapshot = await db.collection("users").where("email", "==", email).limit(1).get();
+    
+    if (snapshot.empty) {
+      snapshot = await db.collection("users").where("phoneNumber", "==", email).limit(1).get();
+    }
+    if (snapshot.empty && !email.startsWith("+")) {
+      snapshot = await db.collection("users").where("phoneNumber", "==", "+91" + email).limit(1).get();
+    }
+  
 
     if (snapshot.empty) {
       return res.status(400).json({
