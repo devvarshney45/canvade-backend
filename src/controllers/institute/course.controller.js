@@ -123,7 +123,7 @@ exports.createCourse = async (req, res) => {
           : db.collection("courses").doc().id,
     }));
 
-    // ---------- Upload media to Cloudinary ----------
+    // Upload media to Cloudinary
     const files = req.files || {};
 
     const thumbnail = files.thumbnail?.[0]
@@ -564,9 +564,7 @@ exports.updateCourse = async (req, res) => {
 
     const faculty = parseField(req.body.faculty);
 
-    // =====================
     // BASIC DETAILS
-    // =====================
 
     if (basicDetails) {
       Object.keys(basicDetails).forEach((key) => {
@@ -591,9 +589,7 @@ exports.updateCourse = async (req, res) => {
       }
     }
 
-    // =====================
     // PRICE DETAILS
-    // =====================
 
     if (priceDetails) {
       Object.keys(priceDetails).forEach((key) => {
@@ -604,9 +600,7 @@ exports.updateCourse = async (req, res) => {
       });
     }
 
-    // =====================
     // FULL ARRAY REPLACEMENTS
-    // =====================
 
     if (curriculumDetails) {
       updateData.curriculumDetails = curriculumDetails;
@@ -630,9 +624,7 @@ exports.updateCourse = async (req, res) => {
         ? faculty.filter(Boolean)
         : [];
     }
-    // =====================
     // FILES (Cloudinary)
-    // =====================
 
     const files = req.files || {};
 

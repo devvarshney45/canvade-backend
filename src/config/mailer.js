@@ -5,13 +5,11 @@ emailjs.init({
   privateKey: process.env.EMAILJS_PRIVATE_KEY,
 });
 
-// =====================================================
 // OTP EMAIL
 // EmailJS template variables:
 // {{to_email}}
 // {{to_name}}
 // {{otp_code}}
-// =====================================================
 
 const sendOtpMail = async ({ toEmail, toName, otpCode }) => {
   return emailjs.send(
@@ -25,14 +23,12 @@ const sendOtpMail = async ({ toEmail, toName, otpCode }) => {
   );
 };
 
-// =====================================================
 // CONTACT EMAIL
 // EmailJS template variables:
 // {{name}}
 // {{email}}
 // {{time}}
 // {{message}}
-// =====================================================
 
 const sendContactMail = async ({ name, email, message }) => {
   return emailjs.send(

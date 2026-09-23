@@ -167,40 +167,6 @@ exports.createBatch = async (req, res) => {
 
     const courseName = course?.basicDetails?.courseTitle || course.name || "";
 
-    // studentIds are user uids — look them up directly in the users collection
-    // if (uniqueStudentIds.length) {
-    //   const studentDocs = await Promise.all(
-    //     uniqueStudentIds.map((studentUid) =>
-    //       db.collection("users").doc(studentUid).get(),
-    //     ),
-    //   );
-
-    //   for (let i = 0; i < studentDocs.length; i += 1) {
-    //     const studentDoc = studentDocs[i];
-    //     const studentUid = uniqueStudentIds[i];
-
-    //     if (!studentDoc.exists) {
-    //       return res.status(404).json({
-    //         success: false,
-    //         message: `Student ${studentUid} not found.`,
-    //       });
-    //     }
-
-    //     const student = studentDoc.data();
-
-    //     if (student.isDeleted === true) {
-    //       return res.status(403).json({
-    //         success: false,
-    //         message: `Invalid student ${studentUid}.`,
-    //       });
-    //     }
-
-    //     // trust the DB name over whatever the client sent, but keep the client's
-    //     // name as a fallback if the user doc doesn't have one
-    //     studentIdToName[studentUid] =
-    //       student.name || student.fullName || studentIdToName[studentUid] || "";
-    //   }
-    // }
 
     const finalStudentNames = uniqueStudentIds.map(
       (id) => studentIdToName[id] || "",
@@ -426,40 +392,6 @@ exports.updateBatch = async (req, res) => {
 
       updates.studentIds = [...new Set(updates.studentIds)];
 
-      // if (updates.studentIds.length) {
-      //   const studentDocs = await Promise.all(
-      //     updates.studentIds.map((studentUid) =>
-      //       db.collection("users").doc(studentUid).get(),
-      //     ),
-      //   );
-
-      //   for (let i = 0; i < studentDocs.length; i += 1) {
-      //     const studentDoc = studentDocs[i];
-      //     const studentUid = updates.studentIds[i];
-
-      //     if (!studentDoc.exists) {
-      //       return res.status(404).json({
-      //         success: false,
-      //         message: `Student ${studentUid} not found.`,
-      //       });
-      //     }
-
-      //     const student = studentDoc.data();
-
-      //     if (student.isDeleted === true) {
-      //       return res.status(403).json({
-      //         success: false,
-      //         message: `Invalid student ${studentUid}.`,
-      //       });
-      //     }
-
-      //     studentIdToName[studentUid] =
-      //       student.name ||
-      //       student.fullName ||
-      //       studentIdToName[studentUid] ||
-      //       "";
-      //   }
-      // }
 
       updates.studentNames = updates.studentIds.map(
         (id) => studentIdToName[id] || "",

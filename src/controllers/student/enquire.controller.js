@@ -62,11 +62,11 @@ exports.createEnquiry = async (req, res) => {
       const courseTitle = course.basicDetails?.courseTitle || "this course";
       const currentPrice = course.priceDetails?.currentPrice;
       systemText =
-        `📘 Enquiry about: ${courseTitle}\n🏫 ${instituteName}` +
-        (currentPrice ? `\n💰 ₹${currentPrice}` : "");
+        `Enquiry about: ${courseTitle}\n${instituteName}` +
+        (currentPrice ? `\n₹${currentPrice}` : "");
       defaultUserText = "Hi, I'm interested in this course. Can you share more details?";
     } else {
-      systemText = `🏫 Enquiry about: ${instituteName}`;
+      systemText = `Enquiry about: ${instituteName}`;
       defaultUserText = "Hi, I'm interested in your institute. Can you share more details?";
     }
 

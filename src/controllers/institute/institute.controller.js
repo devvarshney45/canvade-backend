@@ -9,7 +9,7 @@ exports.registerInstitute = async (req, res) => {
   try {
     let { name, email, phoneNumber, password, confirmPassword } = req.body;
 
-    // ── Presence checks ──────────────────────────────────────────────
+    // Presence checks
     if (!name || !email || !phoneNumber || !password || !confirmPassword) {
       return res.status(400).json({
         success: false,
@@ -31,7 +31,7 @@ exports.registerInstitute = async (req, res) => {
       });
     }
 
-    // ── Normalize input ──────────────────────────────────────────────
+    // Normalize input
     name = String(name).trim();
     email = String(email).trim().toLowerCase();
     phoneNumber = String(phoneNumber).trim();
@@ -75,7 +75,7 @@ exports.registerInstitute = async (req, res) => {
       });
     }
 
-    // ── Prepare refs ─────────────────────────────────────────────────
+    // Prepare refs
     const usersRef = db.collection("users");
     const emailIndexRef = db.collection("emailIndex").doc(email);
     const phoneIndexRef = db.collection("phoneIndex").doc(normalizedPhone);
@@ -86,7 +86,7 @@ exports.registerInstitute = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     let instituteId;
 
-    // ── Atomic transaction: uniqueness + create ──────────────────────
+    // Atomic transaction: uniqueness + create
     await db.runTransaction(async (tx) => {
       const [emailDoc, phoneDoc, counterDoc] = await Promise.all([
         tx.get(emailIndexRef),
@@ -183,275 +183,6 @@ exports.registerInstitute = async (req, res) => {
   }
 };
 
-// exports.createInstitute = async (req, res) => {
-//   try {
-//     const body = req.body || {};
-//     const {
-//       name,
-//       phoneNumber,
-//       tagline,
-//       description,
-//       locations,
-//       establishDate,
-//       email,
-//       panCard,
-//       gstNumber,
-//       highlights,
-//       instituteType,
-//     } = body;
-//     console.log("Received data:", body);
-
-//     const parseMaybeJson = (value, fallback) => {
-//       if (value == null || value === "") {
-//         return fallback;
-//       }
-
-//       if (typeof value === "object") {
-//         return value;
-//       }
-
-//       if (typeof value !== "string") {
-//         return fallback;
-//       }
-
-//       return JSON.parse(value);
-//     };
-
-//     const normalizePhoneNumber = (value) =>
-//       String(value || "")
-//         .trim()
-//         .replace(/[\s()-]/g, "");
-
-//     const normalizeHighlightValue = (value) => {
-//       if (Array.isArray(value)) {
-//         return value.filter(Boolean).map((item) => String(item).trim());
-//       }
-
-//       if (value instanceof Set) {
-//         return Array.from(value)
-//           .filter(Boolean)
-//           .map((item) => String(item).trim());
-//       }
-
-//       if (value && typeof value === "object") {
-//         return Object.values(value)
-//           .flatMap((item) => normalizeHighlightValue(item))
-//           .filter(Boolean);
-//       }
-
-//       if (value == null || value === "") {
-//         return [];
-//       }
-
-//       return [String(value).trim()];
-//     };
-
-//     // ---------- Form validation ----------
-//     if (!name || !tagline || !description || !establishDate) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "name, tagline, description and establishDate are required",
-//       });
-//     }
-
-//     // ---------- Media validation ----------
-//     const files = req.files || {};
-
-//     // if (!files.logo || files.logo.length === 0) {
-//     //   return res
-//     //     .status(400)
-//     //     .json({ success: false, message: "Logo is required (upload first)" });
-//     // }
-
-//     // if (!files.photos || files.photos.length < 2 || files.photos.length > 15) {
-//     //   return res
-//     //     .status(400)
-//     //     .json({ success: false, message: "Upload between 2 and 15 photos" });
-//     // }
-
-//     if (files.video && files.video[0].size > 50 * 1024 * 1024) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "Video too large (max ~1 minute)" });
-//     }
-
-//     // ---------- Locations validation ----------
-//     if (!locations) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "locations is required" });
-//     }
-
-//     const parsedLocations = parseMaybeJson(locations, []);
-
-//     if (!Array.isArray(parsedLocations) || parsedLocations.length === 0) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "At least one location is required" });
-//     }
-
-//     for (const loc of parsedLocations) {
-//       if (
-//         !(loc.addressLine1 || loc.address1) ||
-//         !loc.city ||
-//         !(loc.zipCode || loc.zip) ||
-//         !loc.state ||
-//         !loc.country
-//       ) {
-//         return res.status(400).json({
-//           success: false,
-//           message:
-//             "Each location requires addressLine1, city, zipCode, state and country",
-//         });
-//       }
-//     }
-
-//     const parsedHighlights = parseMaybeJson(highlights, {});
-//     const normalizedHighlights =
-//       parsedHighlights &&
-//       typeof parsedHighlights === "object" &&
-//       !Array.isArray(parsedHighlights)
-//         ? Object.fromEntries(
-//             Object.entries(parsedHighlights).map(([category, value]) => [
-//               category,
-//               normalizeHighlightValue(value),
-//             ]),
-//           )
-//         : {};
-
-//     // ---------- Verification fields validation ----------
-//     const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
-//     if (
-//       !normalizedPhoneNumber ||
-//       !/^\+?[0-9]{10,15}$/.test(normalizedPhoneNumber)
-//     ) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "Valid phone number is required" });
-//     }
-//     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "Valid email is required" });
-//     }
-//     const normalizedPanCard = String(panCard || "")
-//       .trim()
-//       .toUpperCase();
-//     if (
-//       !normalizedPanCard ||
-//       !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPanCard)
-//     ) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Valid PAN card is required (e.g. ABCDE1234F)",
-//       });
-//     }
-//     const normalizedGstNumber = String(gstNumber || "")
-//       .trim()
-//       .toUpperCase();
-//     if (
-//       !normalizedGstNumber ||
-//       !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(
-//         normalizedGstNumber,
-//       )
-//     ) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "Valid GST number is required" });
-//     }
-
-//     // ---------- Upload media to Firebase Storage ----------
-//     let logoUrl = null;
-//     if (files.logo?.[0]) {
-//       logoUrl = await uploadFile(files.logo[0], "institutes/logos");
-//     }
-
-//     let photoUrls = [];
-//     if (files.photos?.length) {
-//       photoUrls = await Promise.all(
-//         files.photos.map((p) => uploadFile(p, "institutes/photos")),
-//       );
-//     }
-
-//     let videoUrl = null;
-//     if (files.video?.[0]) {
-//       videoUrl = await uploadFile(files.video[0], "institutes/videos");
-//     }
-
-//     const processedLocations = await Promise.all(
-//       parsedLocations.map(async (loc) => {
-//         const googleMapLink = loc.googleMapLink || loc.mapLink || "";
-//         const coordinates = googleMapLink
-//           ? await extractCoordinates(googleMapLink)
-//           : null;
-
-//         return {
-//           addressLine1: loc.addressLine1 || loc.address1,
-//           addressLine2: loc.addressLine2 || loc.address2 || "",
-//           city: loc.city,
-//           zipCode: loc.zipCode || loc.zip,
-//           state: loc.state,
-//           country: loc.country,
-//           googleMapLink,
-//           latitude: coordinates?.latitude ?? null,
-//           longitude: coordinates?.longitude ?? null,
-//         };
-//       }),
-//     );
-//     // ---------- Save to "institutes" collection ----------
-//     const instituteRef = db.collection("institutes").doc();
-//     const userRef = db.collection("users").doc(req.user.uid);
-//     const ownerDoc = await userRef.get();
-//     const ownerDetails = ownerDoc.exists
-//       ? ownerDoc.data()
-//       : { name: "Unknown" };
-//     const instituteData = {
-//       instituteId: instituteRef.id,
-//       ownerUid: req.user.uid,
-//       media: {
-//         logo: logoUrl,
-//         video: videoUrl,
-//         photos: photoUrls,
-//       },
-//       name,
-//       tagline,
-//       description,
-//       instituteType,
-//       highlights: normalizedHighlights,
-//       locations: processedLocations,
-//       establishDate,
-//       ownerName: ownerDetails.name,
-//       verification: {
-//         phoneNumber: { value: normalizedPhoneNumber, verified: false },
-//         email: { value: String(email).trim(), verified: false },
-//         panCard: { value: normalizedPanCard, verified: false },
-//         gstNumber: { value: normalizedGstNumber, verified: false },
-//       },
-//       status: "pending",
-//       // view tracking
-//       totalViews: 0,
-//       viewerIds: [],
-//       createdAt: admin.firestore.FieldValue.serverTimestamp(),
-//       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-//     };
-
-//     await instituteRef.set(instituteData);
-
-//     return res.status(201).json({
-//       success: true,
-//       message: "Institute created successfully",
-//       institute: instituteData,
-//     });
-//   } catch (error) {
-//     console.error("Create Institute Error:", error);
-//     if (error instanceof SyntaxError) {
-//       return res
-//         .status(400)
-//         .json({ success: false, message: "locations must be valid JSON" });
-//     }
-//     return res.status(500).json({ success: false, message: error.message });
-//   }
-// };
 
 // Get a single institute
 
@@ -780,7 +511,7 @@ exports.createInstitute = async (req, res) => {
       return [String(value).trim()];
     };
 
-    // ---------- Form validation ----------
+    // Form validation
     if (!name || !tagline || !description || !establishDate) {
       return res.status(400).json({
         success: false,
@@ -795,7 +526,7 @@ exports.createInstitute = async (req, res) => {
       });
     }
 
-    // ---------- Media validation ----------
+    // Media validation
     const files = req.files || {};
 
     // if (!files.logo || files.logo.length === 0) {
@@ -816,7 +547,7 @@ exports.createInstitute = async (req, res) => {
         .json({ success: false, message: "Video too large (max ~1 minute)" });
     }
 
-    // ---------- Locations validation ----------
+    // Locations validation
     if (!locations) {
       return res
         .status(400)
@@ -917,7 +648,7 @@ exports.createInstitute = async (req, res) => {
 
     const normalizedCustomInputs = parseMaybeJson(customInputs, {});
 
-    // ---------- Verification fields validation ----------
+    // Verification fields validation
     const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
     if (
       !normalizedPhoneNumber ||
@@ -998,7 +729,7 @@ exports.createInstitute = async (req, res) => {
         };
       }),
     );
-    // ---------- Save to "institutes" collection ----------
+    // Save to institutes collection
     const instituteRef = db.collection("institutes").doc();
     const userRef = db.collection("users").doc(req.user.uid);
     const ownerDoc = await userRef.get();

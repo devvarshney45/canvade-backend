@@ -6,9 +6,7 @@ exports.getRevenueDashboard = async (req, res) => {
 
     const { month, year } = req.query;
 
-    // ---------------------------------------
     // Get Institute Courses
-    // ---------------------------------------
 
     const courseSnapshot = await db
       .collection("courses")
@@ -50,9 +48,7 @@ exports.getRevenueDashboard = async (req, res) => {
       };
     });
 
-    // ---------------------------------------
     // Fetch Payments
-    // ---------------------------------------
 
     let payments = [];
 
@@ -79,9 +75,7 @@ exports.getRevenueDashboard = async (req, res) => {
       return d2 - d1;
     });
 
-    // ---------------------------------------
     // Filter By Month / Year
-    // ---------------------------------------
 
     let filteredPayments = payments;
 
@@ -103,9 +97,7 @@ exports.getRevenueDashboard = async (req, res) => {
       });
     }
 
-    // ---------------------------------------
     // Stats
-    // ---------------------------------------
 
     const now = new Date();
 
@@ -219,9 +211,7 @@ exports.getRevenueDashboard = async (req, res) => {
       });
     }
 
-    // ---------------------------------------
     // Revenue Trend
-    // ---------------------------------------
 
     const revenueTrend = [];
 
@@ -245,9 +235,7 @@ exports.getRevenueDashboard = async (req, res) => {
       }
     }
 
-    // ---------------------------------------
     // Response
-    // ---------------------------------------
 
     return res.status(200).json({
       success: true,

@@ -44,9 +44,7 @@ exports.getViewCount = async (req, res) => {
       });
     }
 
-    // ===============================
     // Course Status Count
-    // ===============================
     const courseStatusCounts = {};
 
     courseSnapshot.docs.forEach((doc) => {
@@ -55,17 +53,13 @@ exports.getViewCount = async (req, res) => {
       courseStatusCounts[status] = (courseStatusCounts[status] || 0) + 1;
     });
 
-    // ===============================
     // Course Views
-    // ===============================
     const courseViews = courseSnapshot.docs.reduce((total, courseDoc) => {
       const viewerIds = courseDoc.data().viewerIds || [];
       return total + viewerIds.length;
     }, 0);
 
-    // ===============================
     // Collect Unique Viewer IDs
-    // ===============================
     const uniqueViewerIds = new Set();
 
     (instituteData.viewerIds || []).forEach((id) => uniqueViewerIds.add(id));
@@ -74,9 +68,7 @@ exports.getViewCount = async (req, res) => {
       (doc.data().viewerIds || []).forEach((id) => uniqueViewerIds.add(id));
     });
 
-    // ===============================
     // City Count
-    // ===============================
     const cityCounts = {};
 
     const userDocs = await Promise.all(
@@ -92,9 +84,7 @@ exports.getViewCount = async (req, res) => {
       cityCounts[state] = (cityCounts[state] || 0) + 1;
     });
 
-    // ===============================
     // Enrollments
-    // ===============================
     const enrollmentCounts = await Promise.all(
       courseSnapshot.docs.map(async (courseDoc) => {
         const enrollmentSnapshot = await db
@@ -111,9 +101,7 @@ exports.getViewCount = async (req, res) => {
       0,
     );
 
-    // ===============================
     // Revenue
-    // ===============================
     const revenueList = await Promise.all(
       courseSnapshot.docs.map(async (courseDoc) => {
         const orderSnapshot = await db
@@ -486,8 +474,6 @@ exports.getLocationAnalytics = async (req, res) => {
   }
 };
 
-// Was unreachable before (duplicate "/views" route) and had no error
-// handling at all — both are fixed here.
 exports.getViewAnalytics = async (req, res) => {
   try {
     const uid = req.user.uid;
