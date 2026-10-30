@@ -49,6 +49,10 @@ const allowedOrigins = [
   "https://canvade.com",
   "http://localhost:3000",
   "http://localhost:5173",
+  "http://localhost:5174",
+  "http://teach.localhost:5174",
+  "http://teach.localhost:5173",
+  "https://teach.canvade.com",
 ];
 
 const corsOptions = {
