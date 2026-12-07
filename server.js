@@ -53,6 +53,8 @@ const allowedOrigins = [
   "http://teach.localhost:5174",
   "http://teach.localhost:5173",
   "https://teach.canvade.com",
+  "https://canvade-front.vercel.app",
+  "https://teach-canvade-front.vercel.app",
 ];
 
 const corsOptions = {
